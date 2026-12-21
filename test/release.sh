@@ -19,9 +19,13 @@ other=2222222222222222222222222222222222222222
 # Model only the read-only Git operations used by both scripts.
 git() {
   case "$1" in
-    tag) if [[ "$released" == true ]]; then echo v1.0.0; fi ;;
+    tag)
+      if [[ "${prerelease:-false}" == true ]]; then echo v1.0.0-rc.1; fi
+      if [[ "$released" == true ]]; then echo v1.0.0; fi
+      ;;
     show-ref) [[ "$duplicate" == true || ( "$released" == true && "$4" == refs/tags/v1.0.0 ) ]] ;;
     log)
+      [[ "$2" == --no-merges ]] || exit 1
       printf '%s\n' "$4" > "$RUNNER_TEMP/range"
       echo '- feat: example (1111111)'
       ;;
@@ -55,6 +59,14 @@ grep -Fxq '## Existing notes' CHANGELOG.md
 grep -Fxq '## v1.0.0' CHANGELOG.md
 grep -Fxq -- '- feat: example (1111111)' "$RUNNER_TEMP/notes.md"
 
+# A prerelease tag alone must still leave the first stable version at 1.0.0.
+printf '## Existing notes\n' > CHANGELOG.md
+prerelease=true bash "$prepare" major
+grep -Fxq HEAD range
+grep -Fxq '## v1.0.0' CHANGELOG.md
+reject "$check" v1.0.0-rc.1 "$GITHUB_SHA"
+grep -Fq 'Invalid tag' rejected.log
+
 # Rehearse a moved tag, a stale checkout and a retry of the original release.
 bash "$check" v1.0.0 "$GITHUB_SHA"
 target="$other" reject "$check" v1.0.0 "$GITHUB_SHA"
@@ -74,7 +86,7 @@ grep -Fq 'Invalid tag' rejected.log
 
 # Once the initial tag exists the selected increment and changelog range take effect.
 export released=true
-bash "$prepare" patch
+prerelease=true bash "$prepare" patch
 grep -Fxq 'v1.0.0..HEAD' range
 grep -Fxq '## v1.0.1' CHANGELOG.md
 grep -Fxq '## v1.0.0' CHANGELOG.md

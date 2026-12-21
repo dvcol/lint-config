@@ -12,7 +12,7 @@
 
 Run `pnpm run verify` first. The local rehearsal changes a disposable manifest and stubs read-only Git operations. It creates no real tags or releases.
 
-Start **📦 Release** on `main` and leave the commit field empty. The first release always uses `1.0.0` and includes all commits. The patch, minor or major selection takes effect from the second release onward. The read-only job checks the branch tip, prepares the release notes, formats the changelog and manifest, and runs all package checks without persisted checkout credentials. It uploads those three files only after the checks pass.
+Start **📦 Release** on `main` and leave the commit field empty. The first stable release always uses `1.0.0`, even if prerelease tags exist. Its notes include all non-merge commits. The patch, minor or major selection takes effect from the second stable release onward. The read-only job checks the branch tip, prepares the release notes, formats the changelog and manifest, and runs all package checks without persisted checkout credentials. It uploads those three files only after the checks pass.
 
 Review the candidate and source SHA before approving the `github` environment. A fresh runner downloads the artifact by ID, checks that only the version may differ in the manifest, verifies the changelog heading and rechecks the remote `main` SHA before the atomic push. This job creates the GitHub release without installing dependencies or running package scripts.
 

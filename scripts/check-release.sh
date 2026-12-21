@@ -2,6 +2,9 @@
 # ================= 🏷️ Release identity =================
 set -euo pipefail
 
+# shellcheck source=scripts/release-tag.sh
+source "$(dirname "$0")/release-tag.sh"
+
 tag=$1
 commit=$2
 
@@ -11,7 +14,7 @@ fail() {
 }
 
 # Reject arbitrary Git revision expressions before resolving the input.
-[[ "$tag" =~ ^v[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Invalid tag'
+is_release_tag "$tag" || fail 'Invalid tag'
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail 'Expected a full commit SHA'
 [[ "$GITHUB_REPOSITORY" == dvcol/lint-config ]] || fail 'Unexpected repository'
 [[ "$GITHUB_REF" == "refs/tags/$tag" && "$GITHUB_SHA" == "$commit" ]] || fail 'Wrong workflow ref or commit'

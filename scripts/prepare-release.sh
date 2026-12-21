@@ -2,15 +2,18 @@
 # ================= 🏷️ Release candidate =================
 set -euo pipefail
 
+# shellcheck source=scripts/release-tag.sh
+source "$(dirname "$0")/release-tag.sh"
+
 case "$1" in
   patch|minor|major) ;;
   *) echo "Choose patch, minor or major." >&2; exit 1 ;;
 esac
 
-# The first release uses the initial manifest version and the entire commit history.
+# Prerelease tags do not count toward the first stable release.
 previous=$(node -p "require('./package.json').version")
-releases=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*')
-if [[ -z "$releases" ]]; then
+tags=$(git tag --list 'v*')
+if ! has_release_tag "$tags"; then
   if [[ "$previous" != 1.0.0 ]]; then
     echo "The first release must be 1.0.0." >&2
     exit 1
