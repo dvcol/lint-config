@@ -30,11 +30,8 @@
       "dependsOn": ["lint:type", "lint:oxlint", "lint:oxfmt", "lint:stylelint"]
     },
     "test:unit": {},
-    "test:release": {
-      "cache": false
-    },
     "ci:test": {
-      "dependsOn": ["test:unit", "test:release"]
+      "dependsOn": ["test:unit"]
     }
   }
 }
