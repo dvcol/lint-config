@@ -8,3 +8,9 @@
 - For release changes, run `actionlint .github/workflows/*.yml`, `shellcheck scripts/*.sh test/release.sh`, and `pnpm run test:release`. Keep release credentials out of validation jobs.
 - Start new packages at `1.0.0`. Apply version increments only after the first release tag exists.
 - Keep generated output out of source control. Use [RELEASING.md](RELEASING.md) only for an explicitly authorized release.
+
+## Choosing between conflicting rules
+
+- Reproduce the conflict with a small example and check the effective configuration. Prefer the idiom that protects correctness, makes control flow clear and fits the target runtime. For example, prefer `async`/`await` over `.then()` chains and keep checks for floating and misused promises.
+- Explain every disabled rule, disabled fix, exception and override in a comment beside the setting. Name the concrete problem, the preferred practice and why the scope is appropriate. A reference to a preset or a passing build alone is insufficient.
+- Keep the strictest compatible checks. Limit exceptions to the affected files or runtime. Verify a valid example and a failing one so the surrounding protections remain effective.

@@ -15,7 +15,7 @@ describe('consumer configuration', () => {
     expect(project.overrides?.at(-1)).toEqual(override);
     expect(project.overrides?.at(-2)?.files).toEqual(files);
     expect(project.overrides?.at(-2)?.plugins).toContain('vitest');
-    expect(defineOxlintConfig({ tests: false }).overrides).toHaveLength(1);
+    expect(defineOxlintConfig({ tests: false }).overrides?.some((scope) => scope.plugins?.includes('vitest') === true)).toBe(false);
     expect(defineOxlintConfig().plugins).not.toContain('vitest');
   });
 

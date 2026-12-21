@@ -2,11 +2,15 @@ import { defineOxlintConfig } from './src/oxlint.ts';
 
 export default defineOxlintConfig({
   overrides: [
-    // The test runner assigns each isolated project in beforeAll.
-    { files: ['test/package/*.test.ts'], rules: { 'init-declarations': 'off' } },
+    // Test harnesses need direct filesystem and source access that the shipped presets do not.
     {
       files: ['test/**/*.ts'],
-      rules: { 'node/no-sync': 'off', 'import/no-relative-parent-imports': 'off' },
+      rules: {
+        // Isolated CLI tests must finish each command before inspecting its outputs.
+        'node/no-sync': 'off',
+        // Tests outside src exercise unbuilt factories and read the package manifest directly.
+        'import/no-relative-parent-imports': 'off',
+      },
     },
   ],
 });

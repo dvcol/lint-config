@@ -9,10 +9,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConsumer } from './consumer.ts';
 
 const VIOLATIONS = [
-  ['type', "export const greeting: number = 'Hello';\n", /2322/u],
-  ['console', "console.log('hello');\n", /no-console/u],
-  ['suppression', "// oxlint-disable-next-line no-console\nexport const greeting = 'Hello';\n", /unused.*directive/iu],
-  ['promise', "Promise.resolve('hello');\n", /no-floating-promises/u],
+  ['type.ts', "export const greeting: number = 'Hello';\n", /2322/u],
+  ['console.ts', "console.log('hello');\n", /no-console/u],
+  ['suppression.ts', "// oxlint-disable-next-line no-console\nexport const greeting = 'Hello';\n", /unused.*directive/iu],
+  ['unnecessary-async.ts', "export async function label(): Promise<string> { return 'Hello'; }\n", /require-await/u],
+  ['unassigned.ts', 'let count: number;\nexport const total = count + 1;\n', /2454/u],
+  ['misused.ts', "export const active = Promise.resolve(true) ? 'yes' : 'no';\n", /no-misused-promises/u],
+  ['promise.ts', "Promise.resolve('hello');\n", /no-floating-promises/u],
+  ['common.cts', "await fetch('/health');\n", /1309|no-top-level-await/u],
+] as const;
+
+const JSX_VIOLATIONS = [
+  ['label.tsx', "<p>{'Save'}</p>", 'jsx-curly-brace-presence'],
+  ['image.tsx', '<img src="photo.png" />', 'alt-text'],
 ] as const;
 
 const TIMEOUT = 120_000;
@@ -36,12 +45,26 @@ const IMPORT_CASES = [
 ] as const;
 
 const SAMPLES = {
-  node: { filename: 'library.ts', source: "export const greeting = 'Hello';\n" },
+  node: {
+    filename: 'library.ts',
+    source: `let pending: Promise<Response> | undefined;
+async function load(url: string): Promise<Response> {
+  pending ??= fetch(url);
+  return pending;
+}
+async function status(url: string): Promise<number> {
+  const response = await load(url);
+  return response.status;
+}
+const initial = await status('/health');
+export { initial, load, status };
+`,
+  },
   react: {
     filename: 'card.tsx',
     source: `import type { ReactElement } from 'react';
 
-export function Card(): ReactElement { return <article aria-label="Card" />; }
+export function Card(): ReactElement { return <article aria-label="Card">Save</article>; }
 `,
   },
 };
@@ -81,6 +104,19 @@ describe('packed package', () => {
 
 describe('declarations', () => {
   it(
+    'accepts both ambient modules and global augmentations',
+    () => {
+      expect.assertions(1);
+      using project = createConsumer();
+      project.install('node');
+      project.write('assets.d.ts', "declare module '*.svg' { const url: string; export default url; }\n");
+      project.write('global.d.mts', 'export {};\ndeclare global { interface Window { flag: string; } }\n');
+      expect(project.run('pnpm', ['exec', 'oxlint', 'assets.d.ts', 'global.d.mts'])).toMatchObject({ status: 0 });
+    },
+    TIMEOUT,
+  );
+
+  it(
     'rejects invalid options from a typed project',
     () => {
       expect.assertions(1);
@@ -116,11 +152,10 @@ describe('Node library', () => {
   );
 
   it.each(VIOLATIONS)(
-    'rejects a %s violation',
-    (name, source, diagnostic) => {
+    'rejects invalid %s',
+    (filename, source, diagnostic) => {
       expect.assertions(1);
       const project = library();
-      const filename = `${name}.ts`;
       project.write(filename, source);
       expect(() => project.check('pnpm', ['exec', 'oxlint', filename])).toThrow(diagnostic);
     },
@@ -142,11 +177,11 @@ describe('Node library', () => {
 describe('React application', () => {
   const browser = useConsumer('react');
 
-  it('checks accessibility with the automatic JSX runtime', () => {
+  it.each(JSX_VIOLATIONS)('checks %s with the automatic JSX runtime', (file, element, rule) => {
     expect.assertions(1);
     const project = browser();
-    project.write('image.tsx', 'export function Card() { return <img src="photo.png" />; }\n');
-    expect(() => project.check('pnpm', ['exec', 'oxlint', 'image.tsx'])).toThrow('alt-text');
+    project.write(file, `export function Card() { return ${element}; }\n`);
+    expect(() => project.check('pnpm', ['exec', 'oxlint', file])).toThrow(rule);
   });
 
   it(

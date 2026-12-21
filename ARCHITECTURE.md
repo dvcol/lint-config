@@ -21,6 +21,12 @@ Follow [dvcol/eslint-config](https://github.com/dvcol/eslint-config/tree/9cb9d09
 
 The package's own test helpers use synchronous child processes for deterministic CLI checks and relative imports of the source. The package config scopes those exceptions locally. Vitest creates each integration project in a temporary directory, verifies the packed entry points, and disposes it on completion or failure.
 
+## Resolving conflicting restrictions
+
+Use async functions for promise-returning operations. The restriction on async syntax conflicts with `typescript/promise-function-async`. The untyped `require-await` rejects a direct promise return while `typescript/return-await` rejects a redundant await. Use the type-aware `typescript/require-await` to distinguish a returned promise from an unnecessary async function. Keep floating and misused promise checks enabled.
+
+Node ESM entry points can await work directly. Explicit CommonJS extensions keep the top-level await restriction. Strict TypeScript handles definite assignment, so a typed variable can start without a value and avoid a redundant `= undefined`. Declaration files accept both ambient scripts and empty exports for global augmentation. React accepts literal text children and still checks for unnecessary braces.
+
 ## Verification and release
 
 Locally, pnpm runs the steps of `lint`, `verify:package` and `verify` in sequence and stops on the first failure. In CI, Turbo groups the source checks under `ci:lint` and runs unit tests and the release rehearsal under `ci:test`. The package job follows `build` → `pack:tarball` → `lint:publint` → `test:package`. Both validators read the same tarball. Commit hooks and CI both use `lint:commitlint`. CI passes the PR title through a temporary file and disables caching for this task so title edits are always checked.
