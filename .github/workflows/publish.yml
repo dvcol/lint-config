@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: 🧱 Install
-        uses: dvcol/ci-tools/actions/setup@dvcol/shared-ci
+        uses: dvcol/ci-tools/actions/setup@v1.0.0
 
       - name: 📦 Verify the release tarball
         run: pnpm exec turbo run ci:lint ci:test test:package

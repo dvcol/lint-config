@@ -17,4 +17,4 @@ concurrency:
 
 jobs:
   package:
-    uses: dvcol/ci-tools/.github/workflows/package.yml@dvcol/shared-ci
+    uses: dvcol/ci-tools/.github/workflows/package.yml@v1.0.0
