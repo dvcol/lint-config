@@ -1,0 +1,4 @@
+:global(.box) {
+  composes: base;
+  color: red;
+}

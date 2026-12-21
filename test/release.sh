@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# ================= 🧪 Release rehearsal =================
+set -euo pipefail
+
+# Restrict npm version changes to a disposable manifest. No remote, credentials or tags.
+root=$PWD
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "$sandbox"' EXIT
+export RUNNER_TEMP="$sandbox"
+cd "$sandbox"
+ulimit -f 2048
+printf '%s\n' '{"name":"@dvcol/lint-config","version":"1.0.0"}' > package.json
+export GITHUB_REPOSITORY=dvcol/lint-config GITHUB_REF=refs/tags/v1.0.0
+export GITHUB_SHA=1111111111111111111111111111111111111111
+export released=false duplicate=false on_main=true
+
+# Model only the read-only Git operations used by both scripts.
+git() {
+  case "$1" in
+    tag) if [[ "$released" == true ]]; then echo v1.0.0; fi ;;
+    show-ref) [[ "$duplicate" == true || ( "$released" == true && "$4" == refs/tags/v1.0.0 ) ]] ;;
+    log)
+      printf '%s\n' "$4" > "$RUNNER_TEMP/range"
+      echo '- feat: example (1111111)'
+      ;;
+    rev-parse) echo "$GITHUB_SHA" ;;
+    merge-base) [[ "$on_main" == true ]] ;;
+    *) echo "Unexpected git command $1" >&2; exit 1 ;;
+  esac
+}
+export -f git
+
+reject() {
+  if bash "$@" > "$sandbox/rejected.log" 2>&1; then
+    echo "Expected failure from $*" >&2
+    exit 1
+  fi
+}
+
+prepare="$root/scripts/prepare-release.sh"
+check="$root/scripts/check-release.sh"
+reject "$prepare" invalid
+printf '## Existing notes\n' > CHANGELOG.md
+bash "$prepare" minor
+grep -Fxq HEAD range
+grep -Fxq '## Existing notes' CHANGELOG.md
+grep -Fxq '## v1.0.0' CHANGELOG.md
+grep -Fxq -- '- feat: example (1111111)' "$RUNNER_TEMP/notes.md"
+
+# Retry the exact immutable revision, then prove drift and duplicate releases fail.
+bash "$check" v1.0.0 "$GITHUB_SHA"
+bash "$check" v1.0.0 "$GITHUB_SHA"
+reject "$check" v1.1.0 "$GITHUB_SHA"
+reject "$check" v1.0.0 HEAD
+grep -Fq "full commit SHA" rejected.log
+GITHUB_REF=refs/heads/main reject "$check" v1.0.0 "$GITHUB_SHA"
+on_main=false reject "$check" v1.0.0 "$GITHUB_SHA"
+reject "$check" v0.9.0 "$GITHUB_SHA"
+grep -Fq 'Invalid tag' rejected.log
+
+# Once the initial tag exists the selected increment and changelog range take effect.
+export released=true
+bash "$prepare" patch
+grep -Fxq 'v1.0.0..HEAD' range
+grep -Fxq '## v1.0.1' CHANGELOG.md
+grep -Fxq '## v1.0.0' CHANGELOG.md
+reject "$check" v1.0.0 "$GITHUB_SHA"
+grep -Fq 'Package version' rejected.log
+released=false reject "$prepare" major
+grep -Fq 'first release must be 1.0.0' rejected.log
+duplicate=true reject "$prepare" patch
+grep -Fq 'already exists' rejected.log
+echo "🧪 Release rehearsal passed."
