@@ -29,8 +29,8 @@ Node ESM entry points can await work directly. Explicit CommonJS extensions keep
 
 ## Verification and release
 
-Locally, pnpm runs the steps of `lint`, `verify:package` and `verify` in sequence and stops on the first failure. In CI, Turbo groups the source checks under `ci:lint` and runs unit tests and the release rehearsal under `ci:test`. The package job follows `build` → `pack:tarball` → `lint:publint` → `test:package`. Both validators read the same tarball. Commit hooks and CI both use `lint:commitlint`. CI passes the PR title through a temporary file and disables caching for this task so title edits are always checked.
+Locally, pnpm runs the steps of `lint`, `verify:package` and `verify` in sequence and stops on the first failure. In CI, Turbo groups the source checks under `ci:lint` and runs unit tests under `ci:test`. The package job follows `build` → `pack:tarball` → `lint:publint` → `test:package`. Both validators read the same tarball. Commit hooks and CI both use `lint:commitlint`. CI passes the PR title through a temporary file and disables caching for this task so title edits are always checked.
 
 The lockfile pins development tooling. Packed consumers install the pinned direct tool versions independently so a missing peer or accidental source import fails outside the checkout. The package content test lists every allowed path. Keep the TypeScript compiler check alongside Oxlint to detect drift between type backends.
 
-[The release runbook](RELEASING.md) separates read-only verification, GitHub release writes and npm publishing. The two write jobs download the release candidate and the tested tarball by artifact ID. Only read-only jobs install dependencies or build packages.
+[The release runbook](RELEASING.md) delegates conventional versioning, changelog updates and annotated tags to `commit-and-tag-version`. The GitHub release takes its notes from `extract-changelog-release`. Publishing remains a separate approved step.
