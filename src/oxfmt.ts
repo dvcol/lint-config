@@ -6,6 +6,7 @@ function defineImportOrder(): Exclude<OxfmtConfig['sortImports'], boolean | unde
     groups: ['type', 'builtin', 'external', ['internal', 'subpath'], ['parent', 'sibling'], 'index', 'style', 'unknown'],
     newlinesBetween: true,
     order: 'asc',
+    // Bare imports can register plugins or apply CSS in a specific order even in files that opt into sorting.
     sortSideEffects: false,
   };
 }
@@ -19,7 +20,9 @@ function defineOxfmtConfig(overrides: OxfmtConfig = {}): OxfmtConfig {
     arrowParens: 'always',
     bracketSpacing: true,
     trailingComma: 'all',
+    // Sorting named imports across bare imports can change which module initializes first.
     sortImports: false,
+    // Let each project opt into formatting changes only where its source supports them.
     ...overrides,
   };
 }

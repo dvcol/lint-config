@@ -65,6 +65,7 @@ function configure(write: Consumer['write'], browser: boolean): void {
     'oxfmt.config.ts',
     `import { defineImportOrder, defineOxfmtConfig } from '@dvcol/lint-config/oxfmt';
 
+// Only the pure fixture can reorder imports without changing CSS or startup behavior.
 export default defineOxfmtConfig({ overrides: [{ files: ['pure.ts'], options: { sortImports: defineImportOrder() } }] });
 `,
   );
