@@ -20,6 +20,10 @@ function baseRules(): NonNullable<OxlintConfig['rules']> {
     'no-undefined': 'off',
     'no-ternary': 'off',
     'no-magic-numbers': ['error', { ignore: [0, 1] }],
+    // Promise-returning functions must be async. Only the type-aware rule recognizes a returned Promise.
+    'oxc/no-async-await': 'off',
+    'require-await': 'off',
+    'typescript/require-await': 'error',
     'oxc/no-optional-chaining': 'off',
     'sort-imports': 'off',
     'sort-keys': 'off',
@@ -39,6 +43,25 @@ const VITEST_RULES = {
   'vitest/valid-expect': 'error',
 } satisfies OxlintConfig['rules'];
 
+/** Keep the exceptions for TypeScript, declaration files and Node entry points separate. */
+function moduleScopes(runtime: 'node' | 'browser'): OxlintOverride[] {
+  const scopes: OxlintOverride[] = [
+    // Strict TypeScript checks definite assignment and permits an initially absent value.
+    { files: ['**/*.{ts,tsx,mts,cts}'], rules: { 'init-declarations': 'off' } },
+    // Global declarations can be scripts or use an empty export to mark an augmentation.
+    { files: ['**/*.d.{ts,mts,cts}'], rules: { 'import/unambiguous': 'off', 'unicorn/require-module-specifiers': 'off' } },
+    {
+      files: ['**/*.config.{ts,js,mts,mjs,cts,cjs}'],
+      env: { node: true, browser: false },
+      rules: { 'import/no-default-export': 'off', 'import/no-nodejs-modules': 'off' },
+    },
+  ];
+  if (runtime === 'node') {
+    scopes.push({ files: ['**/*.{js,jsx,mjs,ts,tsx,mts}'], rules: { 'node/no-top-level-await': 'off' } });
+  }
+  return scopes;
+}
+
 /** TypeScript is the baseline. Enable React checks for both hooks and JSX. */
 export function defineOxlintConfig({
   runtime = 'node',
@@ -52,13 +75,7 @@ export function defineOxlintConfig({
   if (runtime === 'node') plugins.push('node');
   if (react) plugins.push('react', 'react-perf', 'jsx-a11y');
 
-  const scopes: OxlintOverride[] = [
-    {
-      files: ['**/*.config.{ts,js,mts,mjs,cts,cjs}'],
-      env: { node: true, browser: false },
-      rules: { 'import/no-default-export': 'off', 'import/no-nodejs-modules': 'off' },
-    },
-  ];
+  const scopes = moduleScopes(runtime);
   if (tests !== false) {
     scopes.push({
       files: tests,
@@ -78,6 +95,7 @@ export function defineOxlintConfig({
       ...(runtime === 'browser' && { 'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }] }),
       ...(react && {
         'react/react-in-jsx-scope': 'off',
+        'react/jsx-no-literals': 'off',
         'react/jsx-filename-extension': ['error', { extensions: ['.tsx', '.jsx'] }],
       }),
       ...rules,
