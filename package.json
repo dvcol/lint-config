@@ -1,0 +1,136 @@
+{
+  "name": "@dvcol/lint-config",
+  "version": "1.0.0",
+  "description": "Typed configuration factories for Oxlint, Oxfmt, Stylelint and commitlint",
+  "homepage": "https://github.com/dvcol/lint-config",
+  "bugs": "https://github.com/dvcol/lint-config/issues",
+  "license": "MIT",
+  "author": "dvcol",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dvcol/lint-config.git"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    "./oxlint": {
+      "types": "./dist/oxlint.d.ts",
+      "import": "./dist/oxlint.js"
+    },
+    "./oxfmt": {
+      "types": "./dist/oxfmt.d.ts",
+      "import": "./dist/oxfmt.js"
+    },
+    "./stylelint": {
+      "types": "./dist/stylelint.d.ts",
+      "import": "./dist/stylelint.js"
+    },
+    "./commitlint": {
+      "types": "./dist/commitlint.d.ts",
+      "import": "./dist/commitlint.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "build": "tsc -p tsconfig.build.json",
+    "pack:tarball": "pnpm pack --out lint-config.tgz",
+    "format": "oxfmt --write",
+    "lint": "pnpm run lint:type && pnpm run lint:oxlint && pnpm run lint:oxfmt && pnpm run lint:stylelint",
+    "lint:type": "tsc --noEmit",
+    "lint:oxlint": "oxlint",
+    "lint:oxfmt": "oxfmt --check",
+    "lint:stylelint": "stylelint \"test/**/*.css\" --max-warnings 0",
+    "lint:commitlint": "commitlint --strict",
+    "lint:publint": "publint lint-config.tgz --strict",
+    "test:unit": "vitest run test/unit",
+    "test:release": "bash test/release.sh",
+    "test:package": "vitest run test/package",
+    "verify": "pnpm run lint && pnpm run test:unit && pnpm run test:release && pnpm run verify:package",
+    "verify:package": "pnpm run build && pnpm run pack:tarball && pnpm run lint:publint && pnpm run test:package"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "husky": "9.1.7",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "postcss-html": "2.0.1",
+    "publint": "0.3.25",
+    "react": "19.3.1",
+    "stylelint": "18.2.0",
+    "stylelint-config-standard": "41.1.0",
+    "stylelint-declaration-block-no-ignored-properties": "3.1.0",
+    "stylelint-group-selectors": "1.0.10",
+    "stylelint-order": "9.0.0",
+    "tsrs": "7.1.0",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/types": "^21.3.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "postcss-html": "^2.0.1",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard": "^41.1.0",
+    "stylelint-declaration-block-no-ignored-properties": "^3.1.0",
+    "stylelint-group-selectors": "^1.0.10",
+    "stylelint-order": "^9.0.0",
+    "tsrs": "^7.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@commitlint/cli": {
+      "optional": true
+    },
+    "@commitlint/config-conventional": {
+      "optional": true
+    },
+    "@commitlint/types": {
+      "optional": true
+    },
+    "oxfmt": {
+      "optional": true
+    },
+    "oxlint": {
+      "optional": true
+    },
+    "postcss-html": {
+      "optional": true
+    },
+    "stylelint": {
+      "optional": true
+    },
+    "stylelint-config-standard": {
+      "optional": true
+    },
+    "stylelint-declaration-block-no-ignored-properties": {
+      "optional": true
+    },
+    "stylelint-group-selectors": {
+      "optional": true
+    },
+    "stylelint-order": {
+      "optional": true
+    },
+    "tsrs": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "packageManager": "pnpm@12.30.1"
+}
