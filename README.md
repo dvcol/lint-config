@@ -30,7 +30,7 @@ import { defineOxlintConfig } from '@dvcol/lint-config/oxlint';
 export default defineOxlintConfig();
 ```
 
-For React with the automatic JSX runtime, use the browser profile. Supply your own test globs or use `tests: false` to omit the Vitest override. The default recognizes test and spec files and `__tests__` directories.
+For React with the automatic JSX runtime, use the browser profile. Supply your own test globs or use `tests: false` to omit the Vitest override. The default checks `__tests__` directories and `.test` or `.spec` files with `ts`, `tsx`, `mts`, `cts`, `js`, `jsx`, `mjs` or `cjs` extensions.
 
 ```ts
 import { defineOxlintConfig } from '@dvcol/lint-config/oxlint';
@@ -48,12 +48,17 @@ Run `pnpm exec oxlint`. The config activates all six stable categories, denies w
 
 ## Formatting
 
-Use `oxfmt.config.ts` for formatting and import grouping. The default keeps side effects in order, uses 150 columns, single quotes, semicolons, trailing commas, arrow parentheses and bracket spacing.
+The default preserves import order and uses 150 columns, single quotes, semicolons, trailing commas, arrow parentheses and bracket spacing.
+
+In `oxfmt.config.ts`, opt into grouping only where reordering is safe. Even with `sortSideEffects: false`, Oxfmt can move a named import across a bare CSS or initialization import. This example sorts only modules under `src/pure`.
 
 ```ts
-import { defineOxfmtConfig } from '@dvcol/lint-config/oxfmt';
+import { defineImportOrder, defineOxfmtConfig } from '@dvcol/lint-config/oxfmt';
 
-export default defineOxfmtConfig({ ignorePatterns: ['pnpm-lock.yaml'] });
+export default defineOxfmtConfig({
+  ignorePatterns: ['pnpm-lock.yaml'],
+  overrides: [{ files: ['src/pure/**/*.ts'], options: { sortImports: defineImportOrder() } }],
+});
 ```
 
 Call `defineOxfmtConfig({ sortTailwindcss: true })` for class sorting. Native options replace the corresponding top-level defaults. Use `pnpm exec oxfmt --check` to check and `pnpm exec oxfmt --write` to fix. Point editor integrations at the local Oxlint and Oxfmt binaries and open the project directory containing both configs.
@@ -65,7 +70,7 @@ pnpm add -D stylelint@18.2.0 stylelint-config-standard@41.1.0 stylelint-order@9.
 pnpm add -D postcss-html@2.0.1
 ```
 
-The second command is needed only for HTML. Use `stylelint.config.ts` to enable HTML or Tailwind. Both options default to false. CSS Module selectors and `composes` are scoped to `*.module.css`.
+The second command is needed only for HTML. Use `stylelint.config.ts` to enable HTML or Tailwind. Both options default to false. Enable Tailwind to allow utility lists such as `@apply p-4` in CSS. Unknown directives still fail. CSS Module selectors and `composes` are scoped to `*.module.css`.
 
 ```ts
 import { defineStylelintConfig } from '@dvcol/lint-config/stylelint';
@@ -73,7 +78,7 @@ import { defineStylelintConfig } from '@dvcol/lint-config/stylelint';
 export default defineStylelintConfig({ html: true, tailwind: true });
 ```
 
-Run `pnpm exec stylelint "src/**/*.{css,html}" --max-warnings 0` with the globs your project uses. When fixing, run Stylelint before Oxfmt. Global `rules` merge by name. File `overrides` are appended after the built-in scopes in both linters.
+Run `pnpm exec stylelint "src/**/*.{css,html}" --max-warnings 0` with the globs your project uses. When fixing, run Stylelint before Oxfmt. Stylelint reports property order violations and leaves the declarations in place. Review resets, shorthands and logical properties before reordering them by hand. Other fixes still run. Global `rules` merge by name. File `overrides` are appended after the built-in scopes in both linters.
 
 ## Commit messages
 

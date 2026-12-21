@@ -1,7 +1,17 @@
 import type { OxfmtConfig } from 'oxfmt';
 
-/** Keep side effects in evaluation order. Only the formatter sorts imports. */
-export function defineOxfmtConfig(overrides: OxfmtConfig = {}): OxfmtConfig {
+/** Opt in only where importing modules in a different order is safe. */
+function defineImportOrder(): Exclude<OxfmtConfig['sortImports'], boolean | undefined> {
+  return {
+    groups: ['type', 'builtin', 'external', ['internal', 'subpath'], ['parent', 'sibling'], 'index', 'style', 'unknown'],
+    newlinesBetween: true,
+    order: 'asc',
+    sortSideEffects: false,
+  };
+}
+
+/** Named imports can cross bare imports even with sortSideEffects disabled. */
+function defineOxfmtConfig(overrides: OxfmtConfig = {}): OxfmtConfig {
   return {
     printWidth: 150,
     singleQuote: true,
@@ -9,23 +19,9 @@ export function defineOxfmtConfig(overrides: OxfmtConfig = {}): OxfmtConfig {
     arrowParens: 'always',
     bracketSpacing: true,
     trailingComma: 'all',
-    sortImports: {
-      groups: [
-        'type',
-        'builtin',
-        'external',
-        ['internal', 'subpath'],
-        ['parent', 'sibling'],
-        'index',
-        'style',
-        'side_effect',
-        'side_effect_style',
-        'unknown',
-      ],
-      newlinesBetween: true,
-      order: 'asc',
-      sortSideEffects: false,
-    },
+    sortImports: false,
     ...overrides,
   };
 }
+
+export { defineImportOrder, defineOxfmtConfig };

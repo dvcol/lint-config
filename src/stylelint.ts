@@ -68,14 +68,18 @@ export function defineStylelintConfig({ html = false, tailwind = false, rules, o
     const directives = ['apply', 'config', 'custom-variant', 'plugin', 'reference', 'source', 'theme', 'utility', 'variant'];
     syntax.push({
       files: ['**/*.css'],
-      rules: { 'at-rule-no-unknown': [true, { ignoreAtRules: directives }] },
+      rules: {
+        'at-rule-no-unknown': [true, { ignoreAtRules: directives }],
+        'at-rule-prelude-no-invalid': [true, { ignoreAtRules: ['apply'] }],
+      },
     });
   }
   return {
     extends: ['stylelint-config-standard'],
     plugins: ['stylelint-order', 'stylelint-declaration-block-no-ignored-properties', 'stylelint-group-selectors'],
     rules: {
-      'order/properties-order': [[...PROPERTY_ORDER], { unspecified: 'ignore' }],
+      // Sorting can move a reset or shorthand past the properties it overrides.
+      'order/properties-order': [[...PROPERTY_ORDER], { unspecified: 'ignore', disableFix: true }],
       'plugin/declaration-block-no-ignored-properties': true,
       'plugin/stylelint-group-selectors': true,
       ...rules,

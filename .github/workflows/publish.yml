@@ -99,11 +99,15 @@ jobs:
       - name: ☁️ Publish
         env:
           TAG: ${{ inputs.tag-name }}
+          COMMIT: ${{ inputs.commit-hash }}
         run: |
           # ================= ☁️ Publish =================
           # Recheck the downloaded package before requesting a registry identity.
           tar -xOf lint-config.tgz package/package.json |
             jq -e --arg version "${TAG#v}" '.name == "@dvcol/lint-config" and .version == $version' > /dev/null
+
+          # The annotated release tag must still point to the approved revision.
+          test "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG^{}" | cut -f1)" = "$COMMIT"
 
           # Trusted publishing uses the runner identity. Do not execute package scripts.
           npm publish ./lint-config.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/

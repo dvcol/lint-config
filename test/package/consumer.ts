@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs';
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -10,11 +10,16 @@ interface CommandResult {
   output: string;
 }
 
+interface FixResult extends CommandResult {
+  source: string;
+}
+
 export interface Consumer extends Disposable {
   path: string;
   write: (file: string, text: string) => void;
   run: (command: string, args: string[], input?: string) => CommandResult;
   check: (command: string, args: string[], input?: string) => string;
+  fix: (file: string, tool: 'oxfmt' | 'stylelint') => FixResult;
   install: (profile: 'node' | 'react') => void;
 }
 
@@ -40,11 +45,29 @@ const BROWSER = [
 ] as const;
 const PROCESS_TIMEOUT = 60_000;
 
+/** Pin the standalone dependencies to the tool versions under test. */
+function writeProjectFiles(write: Consumer['write'], browser: boolean): void {
+  const tools = browser ? [...COMMON, ...BROWSER] : COMMON;
+  const dependencies = Object.fromEntries(tools.map((name) => [name, manifest.devDependencies[name]]));
+  dependencies[manifest.name] = `file:${path.resolve('lint-config.tgz')}`;
+  write('package.json', JSON.stringify({ private: true, type: 'module', packageManager: manifest.packageManager, dependencies }));
+  write(
+    'tsconfig.json',
+    JSON.stringify({ compilerOptions: { strict: true, module: 'NodeNext', target: 'ES2025', jsx: 'react-jsx', types: ['node'] } }),
+  );
+}
+
 /** Write native configs without telling the CLI where to find them. */
 function configure(write: Consumer['write'], browser: boolean): void {
   const options = browser ? "{ runtime: 'browser', react: true }" : '';
   write('oxlint.config.ts', `import { defineOxlintConfig } from '@dvcol/lint-config/oxlint';\nexport default defineOxlintConfig(${options});\n`);
-  write('oxfmt.config.ts', "import { defineOxfmtConfig } from '@dvcol/lint-config/oxfmt';\nexport default defineOxfmtConfig();\n");
+  write(
+    'oxfmt.config.ts',
+    `import { defineImportOrder, defineOxfmtConfig } from '@dvcol/lint-config/oxfmt';
+
+export default defineOxfmtConfig({ overrides: [{ files: ['pure.ts'], options: { sortImports: defineImportOrder() } }] });
+`,
+  );
   write(
     'commitlint.config.ts',
     "import { defineCommitlintConfig } from '@dvcol/lint-config/commitlint';\nexport default defineCommitlintConfig({ scopes: ['ui'] });\n",
@@ -80,16 +103,16 @@ export function createConsumer(): Consumer {
     throw new Error(`${command} ${args.join(' ')} failed: ${result.output}`);
   }
 
+  /** Capture the written file even when unresolved diagnostics make the tool exit with an error. */
+  function fix(file: string, tool: 'oxfmt' | 'stylelint'): FixResult {
+    const flag = tool === 'oxfmt' ? '--write' : '--fix';
+    const result = run('pnpm', ['exec', tool, flag, file]);
+    return { ...result, source: readFileSync(path.join(directory.path, file), 'utf8') };
+  }
+
   function install(profile: 'node' | 'react'): void {
     const browser = profile === 'react';
-    const tools = browser ? [...COMMON, ...BROWSER] : COMMON;
-    const dependencies = Object.fromEntries(tools.map((name) => [name, manifest.devDependencies[name]]));
-    dependencies[manifest.name] = `file:${path.resolve('lint-config.tgz')}`;
-    write('package.json', JSON.stringify({ private: true, type: 'module', packageManager: manifest.packageManager, dependencies }));
-    write(
-      'tsconfig.json',
-      JSON.stringify({ compilerOptions: { strict: true, module: 'NodeNext', target: 'ES2025', jsx: 'react-jsx', types: ['node'] } }),
-    );
+    writeProjectFiles(write, browser);
     check('pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile', '--ignore-scripts', '--registry=https://registry.npmjs.org/']);
     configure(write, browser);
   }
@@ -99,6 +122,7 @@ export function createConsumer(): Consumer {
     write,
     run,
     check,
+    fix,
     install,
     [Symbol.dispose]: (): void => {
       directory.remove();

@@ -43,7 +43,7 @@ const VITEST_RULES = {
 export function defineOxlintConfig({
   runtime = 'node',
   react = false,
-  tests = ['**/*.{test,spec}.{ts,tsx,js,jsx}', '**/__tests__/**'],
+  tests = ['**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', '**/__tests__/**'],
   rules,
   overrides = [],
   ignorePatterns = [],

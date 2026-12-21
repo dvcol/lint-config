@@ -12,30 +12,64 @@ const VIOLATIONS = [
   ['type', "export const greeting: number = 'Hello';\n", /2322/u],
   ['console', "console.log('hello');\n", /no-console/u],
   ['suppression', "// oxlint-disable-next-line no-console\nexport const greeting = 'Hello';\n", /unused.*directive/iu],
-  ['focused.test', "import { it } from 'vitest';\n\nit.only('focused', () => {});\n", /no-focused-tests/u],
   ['promise', "Promise.resolve('hello');\n", /no-floating-promises/u],
 ] as const;
 
 const TIMEOUT = 120_000;
-const IMPORTS = `import 'z-init';
-import 'a-init';
+const IMPORTS = `import './reset.css';
+import './bootstrap';
+import { render } from './entry';
+import './overrides.css';
 import { join } from 'node:path';
-import type { Stats } from 'node:fs';
-export const paths=(file: Stats)=>join("src", String(file.size))`;
+import type { Stats } from 'node:fs';`;
+const MIXED_MODULE = `${IMPORTS}
+export const paths=(file: Stats)=>join("src", String(file.size))
+render();`;
 
-function writeUnformattedFiles(project: Consumer): void {
-  project.write('imports.ts', IMPORTS);
-  project.write('card.css', '.card { color: red; display: block; }');
-}
+const IMPORT_CASES = [
+  ['imports.ts', MIXED_MODULE, IMPORTS],
+  [
+    'pure.ts',
+    "import { join } from 'node:path';\nimport type { Stats } from 'node:fs';\n",
+    "import type { Stats } from 'node:fs';\n\nimport { join } from 'node:path';",
+  ],
+] as const;
 
-/** Check convergence across both formatters using the same real files. */
-function fix(project: Consumer): string[] {
-  project.check('pnpm', ['exec', 'stylelint', '--fix', 'card.css']);
-  project.check('pnpm', ['exec', 'oxfmt', '--write', 'imports.ts', 'card.css']);
-  return ['imports.ts', 'card.css'].map((file) => readFileSync(path.join(project.path, file), 'utf8'));
+const SAMPLES = {
+  node: { filename: 'library.ts', source: "export const greeting = 'Hello';\n" },
+  react: {
+    filename: 'card.tsx',
+    source: `import type { ReactElement } from 'react';
+
+export function Card(): ReactElement { return <article aria-label="Card" />; }
+`,
+  },
+};
+
+/** Install once per suite and check a valid consumer before writing invalid fixtures. */
+function useConsumer(profile: keyof typeof SAMPLES): () => Consumer {
+  let project: Consumer;
+  beforeAll(() => {
+    project = createConsumer();
+    project.install(profile);
+    const { filename, source } = SAMPLES[profile];
+    project.write(filename, source);
+    project.check('pnpm', ['exec', 'tsc', '--noEmit']);
+    project.check('pnpm', ['exec', 'oxlint', filename]);
+  }, TIMEOUT);
+  afterAll(() => {
+    project[Symbol.dispose]();
+  });
+  return () => project;
 }
 
 describe('packed package', () => {
+  it('leaves provenance to the trusted publisher', () => {
+    expect.assertions(1);
+    const manifest: unknown = JSON.parse(execFileSync('tar', ['-xOf', 'lint-config.tgz', 'package/package.json'], { encoding: 'utf8' }));
+    expect(manifest).toEqual(expect.objectContaining({ publishConfig: { access: 'public' } }));
+  });
+
   it('ships only the four JavaScript entry points with declarations and public metadata', () => {
     expect.assertions(1);
     const files = execFileSync('tar', ['-tzf', 'lint-config.tgz'], { encoding: 'utf8' }).trim().split('\n');
@@ -60,21 +94,12 @@ describe('declarations', () => {
 });
 
 describe('Node library', () => {
-  let project: Consumer;
-  const commit = (subject: string): string => project.check('pnpm', ['exec', 'commitlint', '--strict'], subject);
-  beforeAll(() => {
-    project = createConsumer();
-    project.install('node');
-    project.write('library.ts', "export const greeting = 'Hello';\n");
-    project.check('pnpm', ['exec', 'tsc', '--noEmit']);
-    project.check('pnpm', ['exec', 'oxlint', 'library.ts']);
-  }, TIMEOUT);
-  afterAll(() => {
-    project[Symbol.dispose]();
-  });
+  const library = useConsumer('node');
+  const commit = (subject: string): string => library().check('pnpm', ['exec', 'commitlint', '--strict'], subject);
 
   it('does not need UI peers', () => {
     expect.assertions(2);
+    const project = library();
     expect(existsSync(path.join(project.path, 'node_modules/react'))).toBe(false);
     expect(existsSync(path.join(project.path, 'node_modules/stylelint'))).toBe(false);
   });
@@ -94,32 +119,32 @@ describe('Node library', () => {
     'rejects a %s violation',
     (name, source, diagnostic) => {
       expect.assertions(1);
+      const project = library();
       const filename = `${name}.ts`;
       project.write(filename, source);
       expect(() => project.check('pnpm', ['exec', 'oxlint', filename])).toThrow(diagnostic);
     },
     TIMEOUT,
   );
+
+  it.each(['focused.test.ts', 'focused.spec.mts', 'focused.test.cts', 'focused.test.mjs', 'focused.spec.cjs'])(
+    'checks focused tests in %s',
+    (filename) => {
+      expect.assertions(1);
+      const project = library();
+      project.write(filename, "it.only('focused', () => {});\n");
+      expect(() => project.check('pnpm', ['exec', 'oxlint', filename])).toThrow('no-focused-tests');
+    },
+    TIMEOUT,
+  );
 });
 
 describe('React application', () => {
-  let project: Consumer;
-  beforeAll(() => {
-    project = createConsumer();
-    project.install('react');
-    project.write(
-      'card.tsx',
-      'import type { ReactElement } from \'react\';\n\nexport function Card(): ReactElement { return <article aria-label="Card" />; }\n',
-    );
-    project.check('pnpm', ['exec', 'tsc', '--noEmit']);
-    project.check('pnpm', ['exec', 'oxlint', 'card.tsx']);
-  }, TIMEOUT);
-  afterAll(() => {
-    project[Symbol.dispose]();
-  });
+  const browser = useConsumer('react');
 
   it('checks accessibility with the automatic JSX runtime', () => {
     expect.assertions(1);
+    const project = browser();
     project.write('image.tsx', 'export function Card() { return <img src="photo.png" />; }\n');
     expect(() => project.check('pnpm', ['exec', 'oxlint', 'image.tsx'])).toThrow('alt-text');
   });
@@ -128,9 +153,10 @@ describe('React application', () => {
     'accepts HTML, module selectors and Tailwind only in their intended scopes',
     () => {
       expect.assertions(1);
+      const project = browser();
       project.write('demo.html', '<style>.box { color: red; }</style>');
       project.write('card.module.css', readFileSync(new URL('card.module.css', import.meta.url), 'utf8'));
-      project.write('theme.css', '@theme { --color-primary: #123; }');
+      project.write('theme.css', '@theme { --color-primary: #123; }\n\n.card { @apply p-4; }');
       project.check('pnpm', ['exec', 'stylelint', 'demo.html', 'card.module.css', 'theme.css']);
       project.write('global.css', ':global(.box) { color: red; }');
       expect(() => project.check('pnpm', ['exec', 'stylelint', 'global.css'])).toThrow('selector-pseudo-class-no-unknown');
@@ -138,33 +164,71 @@ describe('React application', () => {
     TIMEOUT,
   );
 
+  it('requires explicit Tailwind opt-in', () => {
+    expect.assertions(1);
+    const project = browser();
+    project.write(
+      'standard.config.ts',
+      "import { defineStylelintConfig } from '@dvcol/lint-config/stylelint';\nexport default defineStylelintConfig();\n",
+    );
+    project.write('standard.css', '.card { @apply p-4; }');
+    const args = ['exec', 'stylelint', '--config', 'standard.config.ts', 'standard.css'];
+    expect(() => project.check('pnpm', args)).toThrow('at-rule-prelude-no-invalid');
+  });
+
   it.each([
     ['.box { colro: red; }', 'property-no-unknown'],
     ['.box { display: inline; width: 10px; }', 'no-ignored-properties'],
     ['.one { color: red; }\n.two { color: red; }', 'group-selectors'],
+    ['.card { @applly p-4; }', 'at-rule-no-unknown'],
     ['@theem { --color-primary: #123; }', 'at-rule-no-unknown'],
   ])('rejects %s', (source, diagnostic) => {
     expect.assertions(1);
+    const project = browser();
     project.write('bad.css', source);
     expect(() => project.check('pnpm', ['exec', 'stylelint', 'bad.css'])).toThrow(diagnostic);
   });
 });
 
 describe('auto-fix', () => {
-  it(
-    'fixes order once and preserves the order of side effects',
-    () => {
-      expect.assertions(5);
-      using project = createConsumer();
-      project.install('react');
-      writeUnformattedFiles(project);
-      expect(project.run('pnpm', ['exec', 'oxfmt', '--check', 'imports.ts']).status).not.toBe(0);
-      const first = fix(project);
-      expect(first[0]).toMatch(/'z-init';\s*import 'a-init'/u);
-      expect(first[0]).toMatch(/import type .*'node:fs';\s*import .*'node:path';/u);
-      expect(first[1]).toMatch(/display: block;\s*color: red;/u);
-      expect(fix(project)).toEqual(first);
+  const browser = useConsumer('react');
+
+  it.each(IMPORT_CASES)('only groups imports for explicitly selected files in %s', (file, source, expected) => {
+    expect.assertions(5);
+    const project = browser();
+    project.write(file, source);
+    expect(project.run('pnpm', ['exec', 'oxfmt', '--check', file]).status).toBe(1);
+    const first = project.fix(file, 'oxfmt');
+    expect(first.status).toBe(0);
+    expect(first.source).toContain(expected);
+    const second = project.fix(file, 'oxfmt');
+    expect(second.status).toBe(0);
+    expect(second.source).toBe(first.source);
+  });
+
+  it.each(['all: unset; color: red; display: block;', 'background-color: red; background: green;', 'inline-size: 4px; color: red; width: 10px;'])(
+    'reports ordering without moving %s',
+    (declarations) => {
+      expect.assertions(4);
+      const project = browser();
+      const source = `.card { ${declarations} }\n`;
+      project.write('cascade.css', source);
+      const first = project.fix('cascade.css', 'stylelint');
+      expect(first.status).toBe(2);
+      expect(first.output).toContain('order/properties-order');
+      expect(first.source).toBe(source);
+      expect(project.fix('cascade.css', 'stylelint')).toEqual(first);
     },
     TIMEOUT,
   );
+
+  it('still applies unrelated Stylelint fixes', () => {
+    expect.assertions(3);
+    const project = browser();
+    project.write('color.css', '.card { color: #ffffff; }\n');
+    const first = project.fix('color.css', 'stylelint');
+    expect(first.status).toBe(0);
+    expect(first.source).toContain('#fff;');
+    expect(project.fix('color.css', 'stylelint')).toEqual(first);
+  });
 });
