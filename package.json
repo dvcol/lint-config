@@ -50,10 +50,11 @@
     "lint:stylelint": "stylelint \"test/**/*.css\" --max-warnings 0",
     "lint:commitlint": "commitlint --strict",
     "lint:publint": "publint lint-config.tgz --strict",
-    "test:unit": "vitest run test/unit --maxWorkers=1",
+    "test:unit": "vitest run test/unit",
     "test:release": "bash test/release.sh",
-    "test:package": "vitest run test/package --maxWorkers=1",
-    "verify": "turbo run ci:lint ci:test test:package"
+    "test:package": "vitest run test/package",
+    "verify": "pnpm run lint && pnpm run test:unit && pnpm run test:release && pnpm run verify:package",
+    "verify:package": "pnpm run build && pnpm run pack:tarball && pnpm run lint:publint && pnpm run test:package"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

@@ -68,4 +68,5 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
           # ================= 📝 Squash commit =================
-          printf '%s\n' "$TITLE" | pnpm run lint:commitlint
+          printf '%s\n' "$TITLE" > "$RUNNER_TEMP/pr-title.txt"
+          pnpm exec turbo run lint:commitlint -- --edit "$RUNNER_TEMP/pr-title.txt"

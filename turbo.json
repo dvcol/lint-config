@@ -10,6 +10,9 @@
       "outputs": ["lint-config.tgz"],
       "cache": false
     },
+    "lint:commitlint": {
+      "cache": false
+    },
     "lint:publint": {
       "dependsOn": ["pack:tarball"]
     },

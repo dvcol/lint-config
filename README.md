@@ -95,6 +95,6 @@ For Husky, put `pnpm exec commitlint --strict --edit "$1"` in the consumer's `.h
 
 Run `pnpm run lint` for the sequential source checks or choose `lint:type`, `lint:oxlint`, `lint:oxfmt` or `lint:stylelint` individually. Use `pnpm run lint:commitlint` with a message on stdin. Run `pnpm run test:unit` for the factories and `pnpm run test:release` for the disposable release rehearsal.
 
-Run `pnpm exec turbo run test:package` to build, pack, check the tarball with Publint and test it in temporary Node and React projects. These consumers can fetch dependencies from the public npm registry. Each underlying script does one job. For example, `pnpm run test:package` alone tests the existing tarball. Run `pnpm run verify` for all three CI groups.
+Run `pnpm run verify:package` to build, pack, check the tarball with Publint and test it in temporary Node and React projects. These consumers can fetch dependencies from the public npm registry. Each underlying script does one job. For example, `pnpm run test:package` alone tests the existing tarball. Run `pnpm run verify` to run the local checks in sequence. Vitest selects the worker count automatically.
 
 The repository includes an architecture guide and a release runbook. The npm tarball contains the compiled exports, manifest, README and MIT license.

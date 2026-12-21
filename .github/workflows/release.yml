@@ -60,7 +60,7 @@ jobs:
           # ================= 🏷️ Changelog =================
           # Keep the release notes outside the package.
           pnpm exec oxfmt --write CHANGELOG.md package.json
-          pnpm run verify
+          pnpm exec turbo run ci:lint ci:test test:package
 
       - name: ⛙ Push to remote
         id: push-tag
