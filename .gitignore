@@ -5,3 +5,6 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 .turbo/
+
+# The release workflow checks out a separate, independently tested repository here.
+/.ci-tools/

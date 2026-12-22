@@ -2,7 +2,7 @@
 
 Run **Release** manually from `main`. Leave **Skip npm publish** checked for a GitHub-only release. The [shared workflow](https://github.com/dvcol/ci-tools) calculates the version from Conventional Commits since the last reachable stable `vX.Y.Z` tag. A fix or performance change bumps the patch, a feature bumps the minor, and a breaking change bumps the major. With no releasable commits, the workflow stops before tagging.
 
-The first release is `1.0.0`. Run `pnpm run verify` and preview the changelog with `pnpm run release --release-as 1.0.0 --dry-run` for this release. The workflow checks the versioned package before pushing the release commit and annotated tag together.
+The first release is `1.0.0`. Run `pnpm run verify` and follow the [ci-tools preview instructions](https://github.com/dvcol/ci-tools#preview-a-release) to check the version and changelog locally. The workflow checks the versioned package before pushing the release commit and annotated tag together.
 
 Keep the `github` environment restricted to `main` and `npm` to `v*.*.*` tags. Manual dispatch is the only approval. Once the package exists on npm, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `dvcol/lint-config`, workflow `publish.yml` and environment `npm`. The first upload requires a separately authorized bootstrap with the verified tarball.
 
