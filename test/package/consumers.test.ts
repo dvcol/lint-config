@@ -3,8 +3,11 @@ import type { Consumer } from './consumer.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { env } from 'node:process';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import manifest from '../../package.json' with { type: 'json' };
 
 import { createConsumer } from './consumer.ts';
 
@@ -87,11 +90,20 @@ function useConsumer(profile: keyof typeof SAMPLES): () => Consumer {
 }
 
 describe('packed package', () => {
-  it('leaves provenance to the trusted publisher', () => {
-    expect.assertions(1);
-    const manifest: unknown = JSON.parse(execFileSync('tar', ['-xOf', 'lint-config.tgz', 'package/package.json'], { encoding: 'utf8' }));
-    expect(manifest).toEqual(expect.objectContaining({ publishConfig: { access: 'public' } }));
+  it('packs the checked-out package name and version with public access', () => {
+    expect.assertions(2);
+    const packed: unknown = JSON.parse(execFileSync('tar', ['-xOf', 'lint-config.tgz', 'package/package.json'], { encoding: 'utf8' }));
+    expect(packed).toMatchObject({ name: manifest.name, version: manifest.version });
+    expect(packed).toEqual(expect.objectContaining({ publishConfig: { access: 'public' } }));
   });
+
+  if (env.RELEASE_REF !== undefined) {
+    it('matches the exact stable release tag', () => {
+      expect.assertions(2);
+      expect(manifest.version).toMatch(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u);
+      expect(env.RELEASE_REF).toBe(`refs/tags/v${manifest.version}`);
+    });
+  }
 
   it('ships only the four JavaScript entry points with declarations and public metadata', () => {
     expect.assertions(1);
