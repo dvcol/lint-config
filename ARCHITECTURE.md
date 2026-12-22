@@ -33,4 +33,4 @@ Locally, pnpm runs the steps of `lint`, `verify:package` and `verify` in sequenc
 
 The lockfile pins development tooling. Packed consumers install the pinned direct tool versions independently so a missing peer or accidental source import fails outside the checkout. The package content test lists every allowed path. Keep the TypeScript compiler check alongside Oxlint to detect drift between type backends.
 
-[The release runbook](RELEASING.md) delegates conventional versioning, changelog updates and annotated tags to `commit-and-tag-version`. The GitHub release takes its notes from `extract-changelog-release`. Publishing remains a separate approved step.
+[The release runbook](RELEASING.md) uses ci-tools to calculate the next version. The local `release` script updates the changelog and creates the annotated tag. `release:changelog` writes the notes to standard output. The package tests verify the archive before the separate npm job.
