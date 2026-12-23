@@ -9,9 +9,11 @@ export interface OxlintOptions {
   ignorePatterns?: string[];
 }
 
+type Rules = NonNullable<OxlintConfig['rules']>;
+
 /** Allow explicit absence checks, keyed configuration and native ESM named exports. */
-function baseRules(): NonNullable<OxlintConfig['rules']> {
-  return {
+function baseRules(runtime: 'node' | 'browser'): Rules {
+  const rules: Rules = {
     // Keep short guards on one line and require braces when a body spans lines.
     curly: ['error', 'multi-line'],
     // Use declarations for named operations and allow arrows for callbacks and lexical this.
@@ -50,7 +52,12 @@ function baseRules(): NonNullable<OxlintConfig['rules']> {
     'oxc/no-rest-spread-properties': 'off',
     // Tool APIs accept mutable option types. Copy inputs before modifying them to preserve caller state.
     'typescript/prefer-readonly-parameter-types': 'off',
+    // Only Node code can rely on built-ins such as node:fs without a browser polyfill.
+    'import/no-nodejs-modules': runtime === 'node' ? 'off' : 'error',
   };
+  // Bundlers load CSS for its side effects. Keep other unassigned imports under review.
+  if (runtime === 'browser') rules['import/no-unassigned-import'] = ['error', { allow: ['**/*.css'] }];
+  return rules;
 }
 
 const VITEST_RULES = {
@@ -66,18 +73,21 @@ const VITEST_RULES = {
   'vitest/valid-expect': 'error',
 } satisfies OxlintConfig['rules'];
 
-/** Give each React project its own mutable extension list. */
-function reactRules(tailwind: boolean): NonNullable<OxlintConfig['rules']> {
-  return {
+/** Keep the standard React profile strict unless a project opts into Tailwind classes. */
+function reactRules(profile: NonNullable<OxlintOptions['react']>): Rules {
+  if (profile === false) return {};
+
+  const rules: Rules = {
     // The automatic JSX transform imports the runtime. A manual React import would be unused.
     'react/react-in-jsx-scope': 'off',
     // Allow plain text children so authors can follow jsx-curly-brace-presence without inventing constants.
     'react/jsx-no-literals': 'off',
-    // Tailwind components accept utility classes through className. Keep inline style props forbidden.
-    ...(tailwind && { 'react/forbid-component-props': ['error', { forbid: ['style'] }] }),
     // Reserve JSX syntax for extensions that select a JSX parser in both JavaScript and TypeScript.
     'react/jsx-filename-extension': ['error', { extensions: ['.tsx', '.jsx'] }],
   };
+  // Tailwind components accept utility classes through className. Keep inline style props forbidden.
+  if (profile === 'tailwind') rules['react/forbid-component-props'] = ['error', { forbid: ['style'] }];
+  return rules;
 }
 
 /** Keep the exceptions for TypeScript, declaration files and Node entry points separate. */
@@ -143,13 +153,8 @@ export function defineOxlintConfig({
     options: { denyWarnings: true, reportUnusedDisableDirectives: 'error', typeAware: true, typeCheck: true },
     categories: { correctness: 'error', suspicious: 'error', pedantic: 'error', perf: 'error', style: 'error', restriction: 'error' },
     rules: {
-      ...baseRules(),
-      // Only Node code can rely on built-ins such as node:fs without a browser polyfill.
-      'import/no-nodejs-modules': runtime === 'node' ? 'off' : 'error',
-      // Bundlers load CSS for its side effects. Keep other unassigned imports under review.
-      ...(runtime === 'browser' && { 'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }] }),
-      // Apply JSX conventions only when the project opts into the React runtime.
-      ...(react !== false && reactRules(react === 'tailwind')),
+      ...baseRules(runtime),
+      ...reactRules(react),
       // Explicit project rules take precedence over shared defaults for the same key.
       ...rules,
     },
