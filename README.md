@@ -44,6 +44,8 @@ export default defineOxlintConfig({
 });
 ```
 
+Use `react: 'tailwind'` for components that accept utility classes through `className`. This keeps `style` props, excessive JSX depth, callback allocations and prop spreading under review. `react: true` retains the stricter component prop defaults.
+
 Run `pnpm exec oxlint`. The config activates all six stable categories, denies warnings and unused suppression directives, and requests type-aware rules and compiler diagnostics. Install [tsrs as the type backend](https://oxc.rs/docs/guide/usage/linter/type-aware.html). Set `TSRS_FAST=0` for full checking in CI. Keep `pnpm exec tsc --noEmit` as a separate compatibility check.
 
 ## Formatting
@@ -70,7 +72,7 @@ pnpm add -D stylelint@18.2.0 stylelint-config-standard@41.1.0 stylelint-order@9.
 pnpm add -D postcss-html@2.0.1
 ```
 
-The second command is needed only for HTML. Use `stylelint.config.ts` to enable HTML or Tailwind. Both options default to false. Enable Tailwind to allow utility lists such as `@apply p-4` in CSS. Unknown directives still fail. CSS Module selectors and `composes` are scoped to `*.module.css`.
+The second command is needed only for HTML. Use `stylelint.config.ts` to enable HTML or Tailwind. Both options default to false. Enable Tailwind to allow utility lists such as `@apply p-4` in CSS and require string imports so Tailwind resolves `@import 'tailwindcss' source(none)` before Vite. Unknown directives still fail. CSS Module selectors and `composes` are scoped to `*.module.css`.
 
 ```ts
 import { defineStylelintConfig } from '@dvcol/lint-config/stylelint';

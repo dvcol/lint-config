@@ -3,6 +3,8 @@ import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { afterAll, beforeAll } from 'vitest';
+
 import manifest from '../../package.json' with { type: 'json' };
 
 interface CommandResult {
@@ -82,7 +84,7 @@ export default defineOxfmtConfig({ overrides: [{ files: ['pure.ts'], options: { 
 }
 
 /** Use a real isolated install so module resolution cannot fall back to the repository. */
-export function createConsumer(): Consumer {
+function createConsumer(): Consumer {
   const directory = mkdtempDisposableSync(path.join(tmpdir(), 'lint-config-'));
 
   function write(file: string, text: string): void {
@@ -130,3 +132,48 @@ export function createConsumer(): Consumer {
     },
   };
 }
+
+const TIMEOUT = 120_000;
+const SAMPLES = {
+  node: {
+    filename: 'library.ts',
+    source: `let pending: Promise<Response> | undefined;
+async function load(url: string): Promise<Response> {
+  pending ??= fetch(url);
+  return pending;
+}
+async function status(url: string): Promise<number> {
+  const response = await load(url);
+  return response.status;
+}
+const initial = await status('/health');
+export { initial, load, status };
+`,
+  },
+  react: {
+    filename: 'card.tsx',
+    source: `import type { ReactElement } from 'react';
+
+export function Card(): ReactElement { return <article aria-label="Card">Save</article>; }
+`,
+  },
+};
+
+/** Install once per suite and check a valid consumer before writing invalid fixtures. */
+function useConsumer(profile: keyof typeof SAMPLES): () => Consumer {
+  let project: Consumer;
+  beforeAll(() => {
+    project = createConsumer();
+    project.install(profile);
+    const { filename, source } = SAMPLES[profile];
+    project.write(filename, source);
+    project.check('pnpm', ['exec', 'tsc', '--noEmit']);
+    project.check('pnpm', ['exec', 'oxlint', filename]);
+  }, TIMEOUT);
+  afterAll(() => {
+    project[Symbol.dispose]();
+  });
+  return () => project;
+}
+
+export { createConsumer, useConsumer, TIMEOUT };
