@@ -2,7 +2,7 @@ import type { OxlintConfig, OxlintOverride } from 'oxlint';
 
 export interface OxlintOptions {
   runtime?: 'node' | 'browser';
-  react?: boolean;
+  react?: boolean | 'tailwind';
   tests?: string[] | false;
   rules?: OxlintConfig['rules'];
   overrides?: OxlintOverride[];
@@ -67,12 +67,14 @@ const VITEST_RULES = {
 } satisfies OxlintConfig['rules'];
 
 /** Give each React project its own mutable extension list. */
-function reactRules(): NonNullable<OxlintConfig['rules']> {
+function reactRules(tailwind: boolean): NonNullable<OxlintConfig['rules']> {
   return {
     // The automatic JSX transform imports the runtime. A manual React import would be unused.
     'react/react-in-jsx-scope': 'off',
     // Allow plain text children so authors can follow jsx-curly-brace-presence without inventing constants.
     'react/jsx-no-literals': 'off',
+    // Tailwind components accept utility classes through className. Keep inline style props forbidden.
+    ...(tailwind && { 'react/forbid-component-props': ['error', { forbid: ['style'] }] }),
     // Reserve JSX syntax for extensions that select a JSX parser in both JavaScript and TypeScript.
     'react/jsx-filename-extension': ['error', { extensions: ['.tsx', '.jsx'] }],
   };
@@ -123,7 +125,7 @@ export function defineOxlintConfig({
 }: OxlintOptions = {}): OxlintConfig {
   const plugins: NonNullable<OxlintConfig['plugins']> = ['eslint', 'typescript', 'unicorn', 'oxc', 'import', 'promise'];
   if (runtime === 'node') plugins.push('node');
-  if (react) plugins.push('react', 'react-perf', 'jsx-a11y');
+  if (react !== false) plugins.push('react', 'react-perf', 'jsx-a11y');
 
   const scopes = moduleScopes(runtime);
   // Scope Vitest assertion checks to tests so production code keeps its own rules.
@@ -147,7 +149,7 @@ export function defineOxlintConfig({
       // Bundlers load CSS for its side effects. Keep other unassigned imports under review.
       ...(runtime === 'browser' && { 'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }] }),
       // Apply JSX conventions only when the project opts into the React runtime.
-      ...(react && reactRules()),
+      ...(react !== false && reactRules(react === 'tailwind')),
       // Explicit project rules take precedence over shared defaults for the same key.
       ...rules,
     },

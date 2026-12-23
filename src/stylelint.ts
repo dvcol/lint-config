@@ -74,6 +74,8 @@ export function defineStylelintConfig({ html = false, tailwind = false, rules, o
       // Tailwind expands these directives only in stylesheets processed by its compiler.
       files: ['**/*.css'],
       rules: {
+        // Tailwind resolves string imports before Vite. With url(), source(none) becomes an invalid media query.
+        'import-notation': 'string',
         // Allow the known directives by name so misspellings still fail.
         'at-rule-no-unknown': [true, { ignoreAtRules: directives }],
         // The utility list after @apply follows Tailwind syntax rather than a standard CSS prelude.

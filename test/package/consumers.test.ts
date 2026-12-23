@@ -1,15 +1,13 @@
-import type { Consumer } from './consumer.ts';
-
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { env } from 'node:process';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import manifest from '../../package.json' with { type: 'json' };
 
-import { createConsumer } from './consumer.ts';
+import { createConsumer, useConsumer, TIMEOUT } from './consumer.ts';
 
 const VIOLATIONS = [
   ['type.ts', "export const greeting: number = 'Hello';\n", /2322/u],
@@ -22,12 +20,6 @@ const VIOLATIONS = [
   ['common.cts', "await fetch('/health');\n", /1309|no-top-level-await/u],
 ] as const;
 
-const JSX_VIOLATIONS = [
-  ['label.tsx', "<p>{'Save'}</p>", 'jsx-curly-brace-presence'],
-  ['image.tsx', '<img src="photo.png" />', 'alt-text'],
-] as const;
-
-const TIMEOUT = 120_000;
 const IMPORTS = `import './reset.css';
 import './bootstrap';
 import { render } from './entry';
@@ -46,48 +38,6 @@ const IMPORT_CASES = [
     "import type { Stats } from 'node:fs';\n\nimport { join } from 'node:path';",
   ],
 ] as const;
-
-const SAMPLES = {
-  node: {
-    filename: 'library.ts',
-    source: `let pending: Promise<Response> | undefined;
-async function load(url: string): Promise<Response> {
-  pending ??= fetch(url);
-  return pending;
-}
-async function status(url: string): Promise<number> {
-  const response = await load(url);
-  return response.status;
-}
-const initial = await status('/health');
-export { initial, load, status };
-`,
-  },
-  react: {
-    filename: 'card.tsx',
-    source: `import type { ReactElement } from 'react';
-
-export function Card(): ReactElement { return <article aria-label="Card">Save</article>; }
-`,
-  },
-};
-
-/** Install once per suite and check a valid consumer before writing invalid fixtures. */
-function useConsumer(profile: keyof typeof SAMPLES): () => Consumer {
-  let project: Consumer;
-  beforeAll(() => {
-    project = createConsumer();
-    project.install(profile);
-    const { filename, source } = SAMPLES[profile];
-    project.write(filename, source);
-    project.check('pnpm', ['exec', 'tsc', '--noEmit']);
-    project.check('pnpm', ['exec', 'oxlint', filename]);
-  }, TIMEOUT);
-  afterAll(() => {
-    project[Symbol.dispose]();
-  });
-  return () => project;
-}
 
 describe('packed package', () => {
   it('packs the checked-out package name and version with public access', () => {
@@ -184,57 +134,6 @@ describe('Node library', () => {
     },
     TIMEOUT,
   );
-});
-
-describe('React application', () => {
-  const browser = useConsumer('react');
-
-  it.each(JSX_VIOLATIONS)('checks %s with the automatic JSX runtime', (file, element, rule) => {
-    expect.assertions(1);
-    const project = browser();
-    project.write(file, `export function Card() { return ${element}; }\n`);
-    expect(() => project.check('pnpm', ['exec', 'oxlint', file])).toThrow(rule);
-  });
-
-  it(
-    'accepts HTML, module selectors and Tailwind only in their intended scopes',
-    () => {
-      expect.assertions(1);
-      const project = browser();
-      project.write('demo.html', '<style>.box { color: red; }</style>');
-      project.write('card.module.css', readFileSync(new URL('card.module.css', import.meta.url), 'utf8'));
-      project.write('theme.css', '@theme { --color-primary: #123; }\n\n.card { @apply p-4; }');
-      project.check('pnpm', ['exec', 'stylelint', 'demo.html', 'card.module.css', 'theme.css']);
-      project.write('global.css', ':global(.box) { color: red; }');
-      expect(() => project.check('pnpm', ['exec', 'stylelint', 'global.css'])).toThrow('selector-pseudo-class-no-unknown');
-    },
-    TIMEOUT,
-  );
-
-  it('requires explicit Tailwind opt-in', () => {
-    expect.assertions(1);
-    const project = browser();
-    project.write(
-      'standard.config.ts',
-      "import { defineStylelintConfig } from '@dvcol/lint-config/stylelint';\nexport default defineStylelintConfig();\n",
-    );
-    project.write('standard.css', '.card { @apply p-4; }');
-    const args = ['exec', 'stylelint', '--config', 'standard.config.ts', 'standard.css'];
-    expect(() => project.check('pnpm', args)).toThrow('at-rule-prelude-no-invalid');
-  });
-
-  it.each([
-    ['.box { colro: red; }', 'property-no-unknown'],
-    ['.box { display: inline; width: 10px; }', 'no-ignored-properties'],
-    ['.one { color: red; }\n.two { color: red; }', 'group-selectors'],
-    ['.card { @applly p-4; }', 'at-rule-no-unknown'],
-    ['@theem { --color-primary: #123; }', 'at-rule-no-unknown'],
-  ])('rejects %s', (source, diagnostic) => {
-    expect.assertions(1);
-    const project = browser();
-    project.write('bad.css', source);
-    expect(() => project.check('pnpm', ['exec', 'stylelint', 'bad.css'])).toThrow(diagnostic);
-  });
 });
 
 describe('auto-fix', () => {
