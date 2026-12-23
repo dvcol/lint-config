@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.1.0](https://github.com/dvcol/lint-config/compare/v1.0.0...v1.1.0) (2026-12-23)
+
+### Features
+
+* **react:** support Tailwind classes and preserve CSS source directives ([#6](https://github.com/dvcol/lint-config/issues/6)) ([e256089](https://github.com/dvcol/lint-config/commit/e256089db43c285c92fb9052a9d2bc60f3f9543a))
+
 ## 1.0.0 (2026-12-22)
 
 ### Features
