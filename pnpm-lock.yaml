@@ -201,8 +201,8 @@ importers:
         specifier: 19.3.4
         version: 19.3.4
       commit-and-tag-version:
-        specifier: 13.6.1
-        version: 13.6.1(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.6)
+        specifier: 13.6.2
+        version: 13.6.2(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.6)
       extract-changelog-release:
         specifier: 1.0.2
         version: 1.0.2
@@ -1084,8 +1084,8 @@ packages:
   colord@2.14.1:
     resolution: {integrity: sha512-oAnRdUZtIoONz9y5JZEM/Ogg4m/eYIvpCvzFZIFOPfraLqVYTmevf61yeIhcLq/9EXztGOwF4O36pCu143BqGw==}
 
-  commit-and-tag-version@13.6.1:
-    resolution: {integrity: sha512-se4gp6oygwrfWCjHUCbpeoUfcWchKh8/54h5ooXs/3V4MTgXeFnEOIuvilcUMp/bv3kVIkr3mclgt2/9AKVZHg==}
+  commit-and-tag-version@13.6.2:
+    resolution: {integrity: sha512-reOlFh4BIeCtbrnJe1+3u5/6+jm03M91e7X/YVnRKWV/2g91JobPCIFttClElQo0dgkcH0BSe3HPHl19v9xOiQ==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
@@ -2367,7 +2367,7 @@ snapshots:
 
   colord@2.14.1: {}
 
-  commit-and-tag-version@13.6.1(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.6):
+  commit-and-tag-version@13.6.2(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.6):
     dependencies:
       '@conventional-changelog/git-client': 3.2.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.6)
       '@conventional-changelog/template': 1.4.1
