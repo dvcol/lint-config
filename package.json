@@ -65,7 +65,7 @@
     "commit-and-tag-version": "13.6.1",
     "extract-changelog-release": "1.0.2",
     "husky": "9.1.7",
-    "oxfmt": "0.83.0",
+    "oxfmt": "0.84.0",
     "oxlint": "1.98.0",
     "postcss-html": "2.0.1",
     "publint": "0.3.25",
